@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cold Chain · ISE 4001/7001</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  :root {
+    --bg: #fafaf7;
+    --card: #ffffff;
+    --border: rgba(0,0,0,0.12);
+    --border-strong: rgba(0,0,0,0.2);
+    --text: #1a1a1a;
+    --text-muted: #666;
+    --text-soft: #999;
+    --info-bg: #E6F1FB;
+    --info-fg: #0C447C;
+    --info-border: #378ADD;
+    --success-bg: #E1F5EE;
+    --success-fg: #085041;
+    --warn-bg: #FAEEDA;
+    --warn-fg: #633806;
+    --danger-bg: #FCEBEB;
+    --danger-fg: #791F1F;
+    --accent: #185FA5;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .app {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 4rem;
+  }
+  h1, h2, h3 { font-weight: 500; margin: 0; }
+  h1 { font-size: 24px; }
+  h2 { font-size: 20px; }
+  h3 { font-size: 16px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+  button, input, select {
+    font-family: inherit; font-size: 14px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    background: white; color: var(--text);
+    padding: 8px 12px;
+    transition: all 0.15s;
+  }
+  button {
+    cursor: pointer;
+    background: white;
+    font-weight: 500;
+  }
+  button:hover:not(:disabled) {
+    background: #f5f5f0;
+    border-color: var(--border-strong);
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent); color: white; border-color: var(--accent);
+  }
+  button.primary:hover:not(:disabled) { background: #134d8c; }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+  }
+  input[type="number"] { text-align: center; }
+  .card {
+    background: var(--card);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .stat {
+    background: #f3f2ed;
+    border-radius: var(--radius);
+    padding: 8px 12px;
+  }
+  .stat-label { font-size: 11px; color: var(--text-muted); }
+  .stat-value { font-size: 18px; font-weight: 500; }
+  .row { display: flex; gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .small-muted { font-size: 12px; color: var(--text-muted); }
+  .alert {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .alert.info { background: var(--info-bg); color: var(--info-fg); }
+  .alert.success { background: var(--success-bg); color: var(--success-fg); }
+  .alert.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .alert.danger { background: var(--danger-bg); color: var(--danger-fg); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-weight: 500; color: var(--text-muted); font-size: 12px; padding: 6px 4px; }
+  td { padding: 8px 4px; border-bottom: 0.5px solid var(--border); }
+  .ship-input {
+    width: 100%; height: 32px; padding: 4px;
+    border: 0.5px solid var(--border-strong);
+    border-radius: 4px; text-align: center; font-weight: 500;
+  }
+  #map { height: 280px; border-radius: var(--radius-lg); border: 0.5px solid var(--border); margin-bottom: 12px; }
+  .leaflet-container { background: #f0ede4; }
+  .header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 16px; padding-bottom: 12px; border-bottom: 0.5px solid var(--border);
+  }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 12px;
+    font-size: 11px; font-weight: 500;
+    background: var(--info-bg); color: var(--info-fg);
+  }
+  .day-context {
+    font-size: 13px; font-weight: 500; color: var(--info-fg);
+    margin-top: 4px;
+  }
+  canvas { display: block; width: 100%; }
+  .hint { font-size: 11px; color: var(--text-soft); }
+  .center { text-align: center; }
+  .mb-1 { margin-bottom: 8px; }
+  .mb-2 { margin-bottom: 16px; }
+  .leader-row {
+    display: flex; justify-content: space-between;
+    padding: 6px 10px; border-radius: var(--radius);
+    background: #f3f2ed; font-size: 13px; margin-bottom: 4px;
+  }
+  .leader-row.me { background: var(--info-bg); color: var(--info-fg); }
+  .footer-note {
+    text-align: center; font-size: 11px; color: var(--text-soft);
+    margin-top: 1rem;
+  }
+  @media (max-width: 480px) {
+    .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="header">
+  <div>
+    <div class="small-muted" style="letter-spacing: 0.5px;">ISE 4001/7001 · MIZZOU</div>
+    <h1>Cold Chain</h1>
+    <div class="small-muted">Multi-period vaccine distribution · 5 days</div>
+  </div>
+  <div id="team-badge" class="badge" style="display:none;"></div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="alert info">
+    <div style="font-weight: 500; margin-bottom: 4px;">The model</div>
+    <code>I[j,t] = I[j,t−1] + x[j,t] − s[j,t]</code><br>
+    Today's inventory = yesterday's + shipment − served. Plan all 5 days to minimize total cost.
+  </div>
+
+  <div class="card">
+    <div style="font-size: 13px; font-weight: 500; margin-bottom: 8px;">Enter your team or student name</div>
+    <input id="team-name" type="text" placeholder="e.g. Team 1, Maya R., Red Cross" maxlength="30" class="mb-1" />
+    <div class="row">
+      <button id="join-btn" class="primary" style="flex: 2;">Start challenge</button>
+      <button id="view-board-btn" style="flex: 1;">Leaderboard</button>
+    </div>
+  </div>
+
+  <div id="lobby-board" class="card" style="display: none;">
+    <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px;">Standings (this device)</div>
+    <div id="lobby-board-list"></div>
+    <div class="hint" style="margin-top: 8px;">Scores stored in this browser. Each device keeps its own list.</div>
+  </div>
+
+  <details style="margin-top: 1rem;">
+    <summary style="cursor: pointer; font-size: 13px; color: var(--text-muted);">How scoring works</summary>
+    <div style="padding-top: 8px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+      Each day costs you: <code>shipping × x[j,t] + penalty × u[j,t] + holding × I[j,t]</code>.
+      Lower total cost = better. After Day 5 we compute the LP optimum and show your gap.
+      Penalties dominate — running out of vaccines is much worse than holding too much.
+    </div>
+  </details>
+</div>
+
+<!-- GAME -->
+<div id="game" style="display: none;">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+    <h3>Day <span id="day-num">1</span> of 5</h3>
+    <span class="small-muted" id="day-label">Day 1</span>
+  </div>
+  <div class="day-context" id="day-context">—</div>
+
+  <div class="grid-4 mb-2" style="margin-top: 12px;">
+    <div class="stat">
+      <div class="stat-label">Depot stock</div>
+      <div id="depot-stock" class="stat-value">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Total cost</div>
+      <div id="total-cost" class="stat-value">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Unmet so far</div>
+      <div id="total-unmet" class="stat-value">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Today's demand</div>
+      <div id="day-demand" class="stat-value">—</div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="card">
+    <div style="font-size: 13px; font-weight: 500; margin-bottom: 8px;">Today's shipments — set <code>x[j,t]</code> for each hospital</div>
+    <div style="overflow-x: auto;">
+      <table id="hospitals-table"></table>
+    </div>
+    <div style="margin-top: 8px; display: flex; justify-content: space-between; padding: 6px 10px; background: #f3f2ed; border-radius: var(--radius); font-size: 13px;">
+      <span class="small-muted">Shipping today</span>
+      <span><span id="shipping-now" style="font-weight: 500;">0</span> / depot stock</span>
+    </div>
+  </div>
+
+  <div class="row mb-2">
+    <button id="advance-btn" class="primary" style="flex: 2;">Advance to next day →</button>
+    <button id="reset-day-btn" style="flex: 1;">Reset day</button>
+  </div>
+
+  <div id="result" class="alert" style="display: none;"></div>
+
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <span style="font-size: 13px; font-weight: 500;">Inventory trajectory <code>I[j,t]</code></span>
+      <span class="hint">solid = your run · dashed = LP optimal (shown after Day 5)</span>
+    </div>
+    <canvas id="inv-chart" height="180"></canvas>
+  </div>
+</div>
+
+<!-- FINALE -->
+<div id="finale" style="display: none;">
+  <div class="center mb-2">
+    <div class="small-muted" style="letter-spacing: 0.5px;">5 DAYS COMPLETE</div>
+    <h2 id="finale-title">—</h2>
+    <div class="small-muted" id="finale-summary"></div>
+  </div>
+
+  <div class="grid-3 mb-2">
+    <div class="stat">
+      <div class="stat-label">Your cost</div>
+      <div id="finale-mine" class="stat-value">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">LP optimal</div>
+      <div id="finale-opt" class="stat-value">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Gap</div>
+      <div id="finale-gap" class="stat-value">—</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-size: 13px; font-weight: 500; margin-bottom: 6px;">Local leaderboard</div>
+    <div id="podium"></div>
+  </div>
+
+  <div class="row">
+    <button id="play-again" class="primary" style="flex: 1;">New team</button>
+    <button id="view-formulation" style="flex: 1;">Show LP formulation</button>
+  </div>
+
+  <div id="formulation" style="display: none;" class="card" >
+    <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px;">Multi-period inventory LP</div>
+    <div style="font-size: 13px; line-height: 1.7;">
+      <strong>Sets:</strong> J = hospitals, T = {1, …, 5}<br><br>
+      <strong>Parameters:</strong><br>
+      <code>I[j,0]</code> = initial inventory at hospital j<br>
+      <code>d[j,t]</code> = demand at hospital j in period t<br>
+      <code>c[j]</code> = shipping cost per unit to hospital j<br>
+      <code>h[j]</code> = holding cost per unit per period<br>
+      <code>p[j]</code> = penalty per unmet unit<br>
+      <code>S[t]</code> = depot supply available in period t<br><br>
+
+      <strong>Decision variables:</strong><br>
+      <code>x[j,t]</code> = shipment to j in t (≥ 0)<br>
+      <code>s[j,t]</code> = demand served (≥ 0)<br>
+      <code>u[j,t]</code> = unmet demand (≥ 0)<br>
+      <code>I[j,t]</code> = ending inventory (≥ 0)<br><br>
+
+      <strong>Objective:</strong> minimize Σ<sub>j,t</sub> [ c[j]·x[j,t] + p[j]·u[j,t] + h[j]·I[j,t] ]<br><br>
+
+      <strong>Constraints:</strong><br>
+      Inventory balance: <code>I[j,t] = I[j,t−1] + x[j,t] − s[j,t]</code> ∀j, t<br>
+      Demand: <code>s[j,t] + u[j,t] = d[j,t]</code> ∀j, t<br>
+      Depot capacity: <code>Σ<sub>j</sub> x[j,t] ≤ S[t]</code> ∀t<br>
+      Non-negativity: all variables ≥ 0
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">Built for ISE 4001/7001 · Humanitarian Logistics</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  const SCENARIO = {
+    name: "COVID-19 Vaccine Rollout · Missouri",
+    depot: { id: 'D', name: 'Columbia Distribution Center', lat: 38.95, lng: -92.33 },
+    hospitals: [
+      { id: 'H1', name: 'Boone Hospital (Columbia)', lat: 38.94, lng: -92.32, cost: 1, holdCost: 0.5, penalty: 10 },
+      { id: 'H2', name: 'St. Louis Mercy', lat: 38.63, lng: -90.20, cost: 4, holdCost: 0.5, penalty: 8 },
+      { id: 'H3', name: 'KC Research Med', lat: 39.10, lng: -94.58, cost: 4, holdCost: 0.5, penalty: 9 },
+      { id: 'H4', name: 'Springfield Mercy', lat: 37.21, lng: -93.29, cost: 3, holdCost: 0.5, penalty: 7 }
+    ],
+    days: 5,
+    initialDepotStock: 600,
+    dailyResupply: 80,
+    initialInventory: { H1: 20, H2: 30, H3: 25, H4: 15 },
+    demandMatrix: {
+      H1: [40, 50, 70, 60, 50],
+      H2: [60, 80, 90, 70, 60],
+      H3: [55, 75, 85, 65, 55],
+      H4: [45, 55, 65, 50, 40]
+    },
+    dayContext: [
+      "Day 1 — Rollout begins. Demand modest, plan ahead.",
+      "Day 2 — Demand rising as eligibility expands.",
+      "Day 3 — PEAK DAY. Highest demand of the week.",
+      "Day 4 — Demand still high but tapering.",
+      "Day 5 — Final day. Don't leave inventory stranded."
+    ]
+  };
+
+  let teamName = "";
+  let day = 0;
+  let depotStock = 0;
+  let inventory = {};
+  let history = [];
+  let totalCost = 0;
+  let totalUnmet = 0;
+  let optimalSolution = null;
+  let optimalCost = null;
+  let map = null;
+  let routeLayer = null;
+
+  const STORAGE_KEY = 'coldchain_scores_v1';
+
+  // ---------- LOCAL STORAGE LEADERBOARD ----------
+  function loadScores() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+  function saveScores(scores) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(scores)); } catch (e) {}
+  }
+  function recordScore(name, cost, gap) {
+    const scores = loadScores();
+    scores.push({ name, cost: Math.round(cost * 10) / 10, gap: Math.round(gap * 10) / 10, ts: Date.now() });
+    scores.sort((a, b) => a.cost - b.cost);
+    saveScores(scores.slice(0, 50));
+  }
+  function renderBoard(targetId) {
+    const scores = loadScores();
+    const div = document.getElementById(targetId);
+    if (!div) return;
+    if (scores.length === 0) {
+      div.innerHTML = '<div class="hint" style="padding: 6px 0;">No scores yet on this device.</div>';
+      return;
+    }
+    div.innerHTML = scores.map((s, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+      const isMe = s.name === teamName;
+      return `<div class="leader-row${isMe ? ' me' : ''}">
+        <span><span style="display: inline-block; width: 28px;">${medal}</span> ${escapeHtml(s.name)}${isMe ? ' (you)' : ''}</span>
+        <span style="font-weight: 500;">cost ${s.cost} · gap ${s.gap}%</span>
+      </div>`;
+    }).join('');
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- LP-LIKE SOLVER (multi-restart greedy) ----------
+  function solveLPOptimal(s) {
+    let bestCost = Infinity;
+    let bestSol = null;
+    for (let trial = 0; trial < 80; trial++) {
+      const sol = solveLPGreedy(s, trial);
+      const c = costOfSolution(s, sol);
+      if (c < bestCost) { bestCost = c; bestSol = sol; }
+    }
+    return { solution: bestSol, cost: bestCost };
+  }
+
+  function solveLPGreedy(s, seed) {
+    const T = s.days;
+    const hospitals = s.hospitals;
+    const x = {}, sv = {}, I = {}, u = {};
+    let depot = s.initialDepotStock;
+    hospitals.forEach(h => {
+      x[h.id] = new Array(T).fill(0);
+      sv[h.id] = new Array(T).fill(0);
+      u[h.id] = new Array(T).fill(0);
+      I[h.id] = new Array(T + 1).fill(0);
+      I[h.id][0] = s.initialInventory[h.id];
+    });
+    const lookahead = 1 + (seed % 5);
+    const aggression = 0.5 + ((seed * 13) % 100) / 100;
+    for (let t = 0; t < T; t++) {
+      if (t > 0) depot += s.dailyResupply;
+      const needs = hospitals.map(h => {
+        let need = 0;
+        for (let k = t; k < Math.min(T, t + lookahead); k++) need += s.demandMatrix[h.id][k];
+        const onHand = I[h.id][t];
+        const shortfall = Math.max(0, need - onHand);
+        const adjusted = shortfall * aggression;
+        return { h, shortfall: adjusted, today: s.demandMatrix[h.id][t] };
+      });
+      const totalShort = needs.reduce((a, n) => a + n.shortfall, 0);
+      needs.forEach(n => {
+        const share = totalShort > 0 ? Math.round((n.shortfall / totalShort) * Math.min(depot, totalShort)) : 0;
+        x[n.h.id][t] = share;
+      });
+      let used = needs.reduce((a, n) => a + x[n.h.id][t], 0);
+      while (used > depot) {
+        const max = needs.reduce((a, b) => x[a.h.id][t] > x[b.h.id][t] ? a : b);
+        x[max.h.id][t] -= 1;
+        used -= 1;
+      }
+      depot -= used;
+      hospitals.forEach(h => {
+        const avail = I[h.id][t] + x[h.id][t];
+        const d = s.demandMatrix[h.id][t];
+        sv[h.id][t] = Math.min(avail, d);
+        u[h.id][t] = Math.max(0, d - avail);
+        I[h.id][t + 1] = avail - sv[h.id][t];
+      });
+    }
+    return { x, sv, I, u };
+  }
+
+  function costOfSolution(s, sol) {
+    let c = 0;
+    s.hospitals.forEach(h => {
+      for (let t = 0; t < s.days; t++) {
+        c += sol.x[h.id][t] * h.cost;
+        c += sol.u[h.id][t] * h.penalty;
+        c += sol.I[h.id][t + 1] * h.holdCost;
+      }
+    });
+    return Math.round(c * 10) / 10;
+  }
+
+  // ---------- MAP ----------
+  function initMap() {
+    if (map) { map.remove(); map = null; }
+    map = L.map('map', { zoomControl: true, attributionControl: false }).setView([38.5, -92.5], 6);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
+      maxZoom: 19, subdomains: 'abcd'
+    }).addTo(map);
+    routeLayer = L.layerGroup().addTo(map);
+    drawMap();
+  }
+
+  function drawMap() {
+    if (!routeLayer) return;
+    routeLayer.clearLayers();
+    const d = SCENARIO.depot;
+    L.circleMarker([d.lat, d.lng], {
+      radius: 12, fillColor: '#0C447C', color: '#fff', weight: 2, fillOpacity: 1
+    }).bindTooltip(`<b>${d.name}</b><br>Stock: ${depotStock}`, { direction: 'top' }).addTo(routeLayer);
+
+    SCENARIO.hospitals.forEach(h => {
+      const inv = inventory[h.id] || 0;
+      const todayDemand = SCENARIO.demandMatrix[h.id][day] || 0;
+      const ratio = todayDemand > 0 ? inv / todayDemand : 1;
+      const color = ratio >= 1 ? '#0F6E56' : ratio >= 0.5 ? '#EF9F27' : '#E24B4A';
+      L.circleMarker([h.lat, h.lng], {
+        radius: 9, fillColor: color, color: '#fff', weight: 2, fillOpacity: 1
+      }).bindTooltip(`<b>${h.name}</b><br>Inventory: ${inv}<br>Today's demand: ${todayDemand}<br>Ship cost: ${h.cost}/unit · Penalty: ${h.penalty}/unmet`, { direction: 'top' }).addTo(routeLayer);
+    });
+
+    document.querySelectorAll('.ship-input').forEach(inp => {
+      const ship = parseInt(inp.value) || 0;
+      if (ship > 0) {
+        const h = SCENARIO.hospitals.find(x => x.id === inp.dataset.h);
+        L.polyline([[d.lat, d.lng], [h.lat, h.lng]], {
+          color: '#185FA5', weight: Math.max(2, Math.min(7, ship / 15)), opacity: 0.7
+        }).addTo(routeLayer);
+      }
+    });
+  }
+
+  // ---------- TABLE ----------
+  function buildHospitalsTable() {
+    const tbl = document.getElementById('hospitals-table');
+    let html = '<thead><tr>';
+    html += '<th style="text-align: left;">Hospital</th>';
+    html += '<th style="text-align: right;">I[j,t−1]</th>';
+    html += '<th style="text-align: right;">d[j,t]</th>';
+    html += '<th style="text-align: center;">Ship x[j,t]</th>';
+    html += '<th style="text-align: right;">After</th>';
+    html += '</tr></thead><tbody>';
+    SCENARIO.hospitals.forEach(h => {
+      const inv = inventory[h.id] || 0;
+      const td = SCENARIO.demandMatrix[h.id][day];
+      html += `<tr>
+        <td>
+          <div style="font-weight: 500;">${h.name}</div>
+          <div class="hint">cost ${h.cost} · penalty ${h.penalty}</div>
+        </td>
+        <td style="text-align: right; font-family: ui-monospace, monospace;">${inv}</td>
+        <td style="text-align: right; font-family: ui-monospace, monospace; font-weight: 500;">${td}</td>
+        <td><input type="number" class="ship-input" data-h="${h.id}" min="0" value="0" /></td>
+        <td style="text-align: right; font-family: ui-monospace, monospace; font-size: 12px;" class="after-cell" data-h="${h.id}">${inv}/${td}</td>
+      </tr>`;
+    });
+    html += '</tbody>';
+    tbl.innerHTML = html;
+    document.querySelectorAll('.ship-input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        updateAfterCells();
+        updateShippingTotal();
+        drawMap();
+      });
+    });
+  }
+
+  function updateAfterCells() {
+    SCENARIO.hospitals.forEach(h => {
+      const inv = inventory[h.id] || 0;
+      const td = SCENARIO.demandMatrix[h.id][day];
+      const ship = parseInt(document.querySelector(`.ship-input[data-h="${h.id}"]`).value) || 0;
+      const avail = inv + ship;
+      const served = Math.min(avail, td);
+      const unmet = Math.max(0, td - avail);
+      const after = avail - served;
+      const cell = document.querySelector(`.after-cell[data-h="${h.id}"]`);
+      if (cell) {
+        const color = unmet > 0 ? '#A32D2D' : '#0F6E56';
+        cell.innerHTML = `<span style="color: ${color}; font-weight: 500;">${served}/${td}</span> · I=${after}`;
+      }
+    });
+  }
+
+  function updateShippingTotal() {
+    let total = 0;
+    document.querySelectorAll('.ship-input').forEach(inp => total += parseInt(inp.value) || 0);
+    const span = document.getElementById('shipping-now');
+    span.textContent = total;
+    span.style.color = total > depotStock ? '#A32D2D' : 'inherit';
+  }
+
+  function renderDay() {
+    document.getElementById('day-num').textContent = day + 1;
+    document.getElementById('day-label').textContent = `Day ${day + 1} of 5`;
+    document.getElementById('day-context').textContent = SCENARIO.dayContext[day];
+    document.getElementById('depot-stock').textContent = depotStock;
+    document.getElementById('total-cost').textContent = Math.round(totalCost * 10) / 10;
+    document.getElementById('total-unmet').textContent = totalUnmet;
+    const dayD = SCENARIO.hospitals.reduce((s, h) => s + SCENARIO.demandMatrix[h.id][day], 0);
+    document.getElementById('day-demand').textContent = dayD;
+    buildHospitalsTable();
+    updateShippingTotal();
+    updateAfterCells();
+    drawMap();
+    drawChart();
+    document.getElementById('result').style.display = 'none';
+  }
+
+  // ---------- CHART ----------
+  function drawChart() {
+    const canvas = document.getElementById('inv-chart');
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = 180;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 32, padR = 12, padT = 12, padB = 24;
+    const cw = w - padL - padR;
+    const ch = h - padT - padB;
+    const T = SCENARIO.days;
+    const colors = { H1: '#185FA5', H2: '#0F6E56', H3: '#993C1D', H4: '#7F77DD' };
+
+    let maxInv = 1;
+    SCENARIO.hospitals.forEach(hh => {
+      history.forEach(rec => { if (rec.I[hh.id] > maxInv) maxInv = rec.I[hh.id]; });
+    });
+    if (optimalSolution) {
+      SCENARIO.hospitals.forEach(hh => {
+        for (let t = 0; t <= T; t++) {
+          const v = optimalSolution.I[hh.id][t];
+          if (v > maxInv) maxInv = v;
+        }
+      });
+    }
+    Object.values(SCENARIO.initialInventory).forEach(v => { if (v > maxInv) maxInv = v; });
+    maxInv = Math.max(50, Math.ceil(maxInv * 1.1));
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (ch / 4) * i;
+      ctx.beginPath();
+      ctx.moveTo(padL, y); ctx.lineTo(padL + cw, y); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#888';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (ch / 4) * i;
+      const val = Math.round(maxInv - (maxInv / 4) * i);
+      ctx.fillText(val, padL - 4, y + 3);
+    }
+    ctx.textAlign = 'center';
+    for (let t = 0; t <= T; t++) {
+      const x = padL + (cw / T) * t;
+      ctx.fillText('D' + t, x, h - 6);
+    }
+
+    function plotSeries(getY, dashed) {
+      SCENARIO.hospitals.forEach(hh => {
+        ctx.strokeStyle = colors[hh.id];
+        ctx.lineWidth = dashed ? 1.5 : 2.5;
+        ctx.setLineDash(dashed ? [4, 3] : []);
+        ctx.beginPath();
+        let started = false;
+        for (let t = 0; t <= T; t++) {
+          const v = getY(hh, t);
+          if (v === null || v === undefined) continue;
+          const x = padL + (cw / T) * t;
+          const y = padT + ch - (v / maxInv) * ch;
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+    }
+
+    plotSeries((hh, t) => {
+      if (t === 0) return SCENARIO.initialInventory[hh.id];
+      const rec = history[t - 1];
+      return rec ? rec.I[hh.id] : null;
+    }, false);
+
+    if (optimalSolution) {
+      plotSeries((hh, t) => optimalSolution.I[hh.id][t], true);
+    }
+
+    let lx = padL + 6, ly = padT + 4;
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'left';
+    SCENARIO.hospitals.forEach(hh => {
+      ctx.fillStyle = colors[hh.id];
+      ctx.fillRect(lx, ly, 10, 2);
+      ctx.fillStyle = '#666';
+      ctx.fillText(hh.id, lx + 14, ly + 4);
+      ly += 12;
+    });
+  }
+
+  // ---------- EVENTS ----------
+  document.getElementById('view-board-btn').addEventListener('click', () => {
+    document.getElementById('lobby-board').style.display = 'block';
+    renderBoard('lobby-board-list');
+  });
+
+  document.getElementById('join-btn').addEventListener('click', () => {
+    const name = document.getElementById('team-name').value.trim();
+    if (!name) {
+      document.getElementById('team-name').focus();
+      return;
+    }
+    teamName = name;
+    document.getElementById('team-badge').textContent = teamName;
+    document.getElementById('team-badge').style.display = 'inline-block';
+    day = 0;
+    depotStock = SCENARIO.initialDepotStock;
+    inventory = JSON.parse(JSON.stringify(SCENARIO.initialInventory));
+    history = [];
+    totalCost = 0;
+    totalUnmet = 0;
+    optimalSolution = null;
+    optimalCost = null;
+    document.getElementById('lobby').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    setTimeout(() => { initMap(); renderDay(); }, 100);
+  });
+
+  document.getElementById('reset-day-btn').addEventListener('click', () => {
+    document.querySelectorAll('.ship-input').forEach(inp => inp.value = 0);
+    updateAfterCells();
+    updateShippingTotal();
+    drawMap();
+  });
+
+  document.getElementById('advance-btn').addEventListener('click', () => {
+    let totalShip = 0;
+    document.querySelectorAll('.ship-input').forEach(inp => totalShip += parseInt(inp.value) || 0);
+    const result = document.getElementById('result');
+
+    if (totalShip > depotStock) {
+      result.style.display = 'block';
+      result.className = 'alert danger';
+      result.innerHTML = `<strong>Infeasible.</strong> You're shipping ${totalShip} but depot only has ${depotStock}.`;
+      return;
+    }
+
+    const dayRec = { x: {}, sv: {}, u: {}, I: {}, cost: 0 };
+    SCENARIO.hospitals.forEach(h => {
+      const ship = parseInt(document.querySelector(`.ship-input[data-h="${h.id}"]`).value) || 0;
+      const inv = inventory[h.id];
+      const td = SCENARIO.demandMatrix[h.id][day];
+      const avail = inv + ship;
+      const served = Math.min(avail, td);
+      const unmet = Math.max(0, td - avail);
+      const after = avail - served;
+      dayRec.x[h.id] = ship;
+      dayRec.sv[h.id] = served;
+      dayRec.u[h.id] = unmet;
+      dayRec.I[h.id] = after;
+      const c = ship * h.cost + unmet * h.penalty + after * h.holdCost;
+      dayRec.cost += c;
+      totalCost += c;
+      totalUnmet += unmet;
+      inventory[h.id] = after;
+    });
+    depotStock -= totalShip;
+    history.push(dayRec);
+
+    const unmetToday = SCENARIO.hospitals.reduce((s, h) => s + dayRec.u[h.id], 0);
+    result.style.display = 'block';
+    result.className = unmetToday === 0 ? 'alert success' : 'alert warn';
+    result.innerHTML = `<strong>Day ${day + 1}:</strong> cost +${Math.round(dayRec.cost * 10) / 10} · ${unmetToday === 0 ? 'all demand met ✓' : unmetToday + ' units unmet'}`;
+
+    day++;
+    if (day < SCENARIO.days) {
+      depotStock += SCENARIO.dailyResupply;
+      setTimeout(renderDay, 700);
+    } else {
+      const opt = solveLPOptimal(SCENARIO);
+      optimalSolution = opt.solution;
+      optimalCost = opt.cost;
+      drawChart();
+      setTimeout(showFinale, 700);
+    }
+  });
+
+  function showFinale() {
+    document.getElementById('game').style.display = 'none';
+    document.getElementById('finale').style.display = 'block';
+    const myCost = Math.round(totalCost * 10) / 10;
+    const optCost = Math.round(optimalCost * 10) / 10;
+    const gap = ((myCost - optCost) / Math.max(0.01, optCost)) * 100;
+    document.getElementById('finale-mine').textContent = myCost;
+    document.getElementById('finale-opt').textContent = optCost;
+    document.getElementById('finale-gap').textContent = gap.toFixed(1) + '%';
+    document.getElementById('finale-title').textContent =
+      gap < 5 ? '🏆 Near-optimal play!' :
+      gap < 20 ? 'Strong run' :
+      gap < 50 ? 'Good first try' : 'Big room to improve';
+    document.getElementById('finale-summary').textContent =
+      `${teamName} · cost ${myCost} vs LP optimal ${optCost} (${gap.toFixed(1)}% gap)`;
+    recordScore(teamName, myCost, gap);
+    renderBoard('podium');
+  }
+
+  document.getElementById('play-again').addEventListener('click', () => {
+    document.getElementById('finale').style.display = 'none';
+    document.getElementById('formulation').style.display = 'none';
+    document.getElementById('lobby').style.display = 'block';
+    document.getElementById('lobby-board').style.display = 'none';
+    document.getElementById('team-badge').style.display = 'none';
+    document.getElementById('team-name').value = '';
+  });
+
+  document.getElementById('view-formulation').addEventListener('click', () => {
+    const f = document.getElementById('formulation');
+    f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  });
+
+  document.getElementById('team-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('join-btn').click();
+  });
+})();
+</script>
+</body>
+</html>
